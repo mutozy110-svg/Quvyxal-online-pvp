@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Xadrez para 3 e 4</title>
+<style>
+:root{color-scheme:light dark;--bg:#e9eee8;--fg:#17261f;--box:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#13231d;--fg:#eef3ee;--box:#1f352c}}
+body{margin:0;padding:10px;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif;max-width:600px;margin:auto}
+h1{font:700 26px Georgia,serif;margin:6px 0 14px}
+input,button,select{font:inherit;padding:10px;margin:4px 0;border-radius:6px;border:1px solid #789;background:var(--box);color:var(--fg)}
+button{cursor:pointer;font-weight:600}
+#tab{display:grid;grid-template-columns:repeat(14,1fr);aspect-ratio:1;width:100%}
+.c{display:flex;align-items:center;justify-content:center;font-size:min(6vw,34px);line-height:1;background:#e6d8bb;cursor:pointer;aspect-ratio:1;user-select:none}
+.c.e{background:#8c6f52}.c.x{visibility:hidden}
+.c.s{background:#7fd0c0}.c.m{box-shadow:inset 0 0 0 3px #00796b}.c.k{background:#ff8a80}
+.c span{text-shadow:0 0 2px #000,0 0 1px #000}
+.j{padding:2px 0}[hidden]{display:none!important}
+</style></head><body>
+<h1>Xadrez para 3 e 4</h1>
+<div id="ini">
+<input id="nome" placeholder="Seu nome" maxlength="14"><br>
+<input id="nsala" placeholder="Nome da sala" maxlength="20"> <button id="criar">Criar sala</button><hr>
+<input id="cod" placeholder="Nome da sala" maxlength="20"> <button id="entrar">Entrar</button>
+</div>
+<div id="sala" hidden>
+<p>Sala <b id="scod"></b> <button id="link">Copiar convite</button></p>
+<div id="dono" hidden><select id="qt"><option value="4">4 jogadores</option><option value="3">3 jogadores</option></select> <button id="go">Começar partida</button></div>
+</div>
+<p id="msg"></p><div id="lista"></div>
+<div id="jogo" hidden><div id="tab"></div>
+<p><select id="pro"><option value="Q">Promover a dama</option><option value="R">Promover a torre</option><option value="B">Promover a bispo</option><option value="N">Promover a cavalo</option></select> <button id="des">Desistir</button></p></div>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const $=i=>document.getElementById(i),COR=['#e53935','#1e88e5','#fbc02d','#43a047'],NC=['Vermelho','Azul','Amarelo','Verde'],G={K:'♚',Q:'♛',R:'♜',B:'♝',N:'♞',P:'♟'};
+const ok=(x,y)=>x>=0&&y>=0&&x<14&&y<14&&!((x<3||x>10)&&(y<3||y>10));
+const rot=(x,y,k)=>{for(let i=0;i<k;i++)[x,y]=[13-y,x];return[x,y]};
+const dir=(x,y,k)=>{for(let i=0;i<k;i++)[x,y]=[-y,x];return[x,y]};
+const id=(x,y)=>y*14+x;
+const ORT=[[1,0],[-1,0],[0,1],[0,-1]],DIA=[[1,1],[1,-1],[-1,1],[-1,-1]],CAV=[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
+function novo(n){const b=Array(196).fill(null);for(let p=0;p<n;p++)[...'RNBQKBNR'].forEach((t,i)=>{let[x,y]=rot(i+3,13,p);b[id(x,y)]={p,t};[x,y]=rot(i+3,12,p);b[id(x,y)]={p,t:'P'}});
+return{b,n,turn:0,vivo:Array(n).fill(true),ep:{},fim:null,aviso:''}}
+function pseudo(S,i,atk){const pc=S.b[i],x=i%14,y=i/14|0,r=[];
+const add=(a,c,ex)=>{if(!ok(a,c))return false;const q=S.b[id(a,c)];if(q&&q.p==pc.p)return false;r.push({to:id(a,c),...ex});return!q};
+if(pc.t=='P'){const[fx,fy]=dir(0,-1,pc.p);
+for(const s of[1,-1]){const a=x+fx-s*fy,c=y+fy+s*fx;if(!ok(a,c))continue;const j=id(a,c),q=S.b[j];
+if(atk||(q&&q.p!=pc.p))r.push({to:j});
+else if(!q)for(const k in S.ep){const e=S.ep[k],v=S.b[e.peao];if(+k!=pc.p&&e.pulo==j&&v&&v.p==+k&&v.t=='P')r.push({to:j,ep:e.peao})}}
+if(!atk){const a=x+fx,c=y+fy;if(ok(a,c)&&!S.b[id(a,c)]){r.push({to:id(a,c)});const d=id(a+fx,c+fy);
+if(rot(x,y,(4-pc.p)%4)[1]==12&&ok(a+fx,c+fy)&&!S.b[d])r.push({to:d,pulo:id(a,c)})}}
+}else if(pc.t=='N')CAV.forEach(([a,c])=>add(x+a,y+c));
+else{const D=pc.t=='R'?ORT:pc.t=='B'?DIA:[...ORT,...DIA];for(const[a,c]of D){let u=x+a,v=y+c;while(add(u,v)&&pc.t!='K'){u+=a;v+=c}}
+if(pc.t=='K'&&!atk&&!pc.m&&!atacada(S,i,pc.p))for(const s of[1,-1]){const[a,c]=dir(s,0,pc.p);let u=x+a,v=y+c;
+while(ok(u,v)&&!S.b[id(u,v)]){u+=a;v+=c}
+const t=ok(u,v)&&S.b[id(u,v)];if(t&&t.t=='R'&&t.p==pc.p&&!t.m&&!atacada(S,id(x+a,y+c),pc.p)&&!atacada(S,id(x+2*a,y+2*c),pc.p))r.push({to:id(x+2*a,y+2*c),torre:id(u,v),meio:id(x+a,y+c)})}}
+return r}
+const atacada=(S,sq,p)=>S.b.some((q,i)=>q&&q.p!=p&&pseudo(S,i,true).some(m=>m.to==sq));
+const rei=(S,p)=>S.b.findIndex(q=>q&&q.p==p&&q.t=='K');
+const xeque=(S,p)=>atacada(S,rei(S,p),p);
+function aplica(S,de,m,pro){const pc=S.b[de];S.b[m.to]=pc;S.b[de]=null;pc.m=true;
+if(m.ep!=null)S.b[m.ep]=null;
+if(m.torre!=null){S.b[m.meio]=S.b[m.torre];S.b[m.torre]=null;S.b[m.meio].m=true}
+delete S.ep[pc.p];if(m.pulo!=null)S.ep[pc.p]={pulo:m.pulo,peao:m.to};
+if(pc.t=='P'&&rot(m.to%14,m.to/14|0,(4-pc.p)%4)[1]<=6)pc.t='QRBN'.includes(pro)&&pro?pro:'Q'}
+const legais=(S,i)=>pseudo(S,i).filter(m=>{const T=structuredClone(S);aplica(T,i,m);return!xeque(T,T.b[m.to].p)});
+function fora(S,p,motivo){S.vivo[p]=false;delete S.ep[p];S.b=S.b.map(q=>q&&q.p==p?null:q);S.aviso+=`${S.nomes[p]} saiu (${motivo}). `}
+function passa(S){for(;;){const v=S.vivo.map((a,i)=>a?i:-1).filter(i=>i>=0);if(v.length<2){S.fim=v[0];return}
+do S.turn=(S.turn+1)%S.n;while(!S.vivo[S.turn]);
+if(S.b.some((q,i)=>q&&q.p==S.turn&&legais(S,i).length))return;
+fora(S,S.turn,xeque(S,S.turn)?'xeque-mate':'sem jogadas')}}
+
+let peer,host=false,con,conns=[],J=[],S=null,eu=0,sel=null,alvos=[];
+let tk;try{tk=sessionStorage.xtk||(sessionStorage.xtk=Math.random().toString(36).slice(2))}catch{tk=Math.random().toString(36).slice(2)}
+const limpa=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+const msg=t=>$('msg').textContent=t,nome=()=>$('nome').value.trim()||'Jogador';
+function abrir(cod){$('ini').hidden=true;$('sala').hidden=false;$('scod').textContent=cod}
+function erro(e){msg(e.type=='unavailable-id'?'Já existe uma sala com esse nome. Escolha outro.':e.type=='peer-unavailable'?'Sala não encontrada. Confira o nome e tente de novo.':'Falha de conexão ('+e.type+'). Recarregue a página.')}
+$('criar').onclick=()=>{if(!window.Peer)return msg('Sem internet para carregar o sistema de salas.');
+const cod=limpa($('nsala').value);if(!cod)return msg('Digite o nome da sala.');msg('Criando sala…');peer?.destroy();host=true;
+peer=new Peer('xad34-'+cod);peer.on('error',erro);
+peer.on('open',()=>{abrir(cod);$('dono').hidden=false;J=[{tk,nome:nome()}];envia()});
+peer.on('connection',c=>c.on('data',d=>recebe(c,d)))};
+$('entrar').onclick=()=>{if(!window.Peer)return msg('Sem internet para carregar o sistema de salas.');
+const cod=limpa($('cod').value);if(!cod)return msg('Digite o nome da sala.');msg('Conectando…');peer?.destroy();
+peer=new Peer();peer.on('error',erro);peer.on('open',()=>{con=peer.connect('xad34-'+cod,{reliable:true});
+con.on('open',()=>{abrir(cod);con.send({oi:nome(),tk})});
+con.on('data',d=>{if(d.recusa)return msg(d.recusa);J=d.J;S=d.S;eu=d.eu;sel=null;desenha()});
+con.on('close',()=>msg('O dono da sala saiu.'))})};
+function recebe(c,d){if(d.oi!=null){let i=J.findIndex(j=>j.tk==d.tk);
+if(i<0){if(S||J.length>=4)return c.send({recusa:'Sala cheia ou partida já começada.'});i=J.length;J.push({tk:d.tk,nome:String(d.oi).slice(0,14)})}
+conns[i]=c;envia()}else{const p=conns.indexOf(c);if(p>0)acao(p,d)}}
+function acao(p,d){if(!S||S.fim!=null||!S.vivo[p])return;S.aviso='';
+if(d.desiste){const vez=S.turn==p;fora(S,p,'desistiu');if(vez||S.vivo.filter(Boolean).length<2)passa(S)}
+else{if(S.turn!=p||S.b[d.de]?.p!=p)return;const m=legais(S,d.de).find(m=>m.to==d.to);if(!m)return;
+const alvo=S.b[m.to];aplica(S,d.de,m,d.pro);if(alvo?.t=='K')fora(S,alvo.p,'rei capturado');passa(S)}
+envia()}
+function envia(){const nomes=J.map(j=>({nome:j.nome}));conns.forEach((c,i)=>c&&c.open&&c.send({J:nomes,S,eu:i}));desenha()}
+const faz=d=>host?acao(0,d):con.send(d);
+$('go').onclick=()=>{const n=+$('qt').value;if(J.length!=n)return msg(`Precisa de exatamente ${n} jogadores. Na sala: ${J.length}.`);
+S=novo(n);S.nomes=J.map((j,i)=>j.nome+' ('+NC[i]+')');envia()};
+$('des').onclick=e=>{const b=e.target;if(b.dataset.c){faz({desiste:true});b.dataset.c='';b.textContent='Desistir'}else{b.dataset.c=1;b.textContent='Toque de novo para desistir';setTimeout(()=>{b.dataset.c='';b.textContent='Desistir'},3000)}};
+$('link').onclick=()=>{const u=location.href.split('?')[0]+'?sala='+$('scod').textContent;navigator.clipboard?.writeText(u).then(()=>msg('Convite copiado.'),()=>msg(u))};
+function desenha(){const L=$('lista');L.textContent='';
+J.forEach((j,i)=>{if(S&&i>=S.n)return;const d=document.createElement('div');d.className='j';d.style.borderLeft='10px solid '+COR[i];
+d.textContent=' '+j.nome+(i==eu?' (você)':'')+(S?(!S.vivo[i]?' – eliminado':S.turn==i&&S.fim==null?' ◀ jogando':''):'');L.append(d)});
+if(!S){msg('Esperando jogadores: '+J.length+' na sala.');return}
+$('jogo').hidden=false;$('dono').hidden=!(host&&S.fim!=null);
+msg(S.aviso+(S.fim!=null?'Vencedor: '+S.nomes[S.fim]:S.turn==eu?'Sua vez!':'Vez de '+S.nomes[S.turn]));
+const emX=S.vivo.map((a,p)=>a&&S.fim==null&&xeque(S,p)?rei(S,p):-1),T=$('tab');T.textContent='';
+for(let vy=0;vy<14;vy++)for(let vx=0;vx<14;vx++){const[x,y]=rot(vx,vy,eu),i=id(x,y),d=document.createElement('div');
+d.className='c'+((vx+vy)%2?' e':'')+(ok(x,y)?'':' x')+(sel==i?' s':'')+(alvos.includes(i)&&sel!=null?' m':'')+(emX.includes(i)?' k':'');
+const q=S.b[i];if(q){const s=document.createElement('span');s.textContent=G[q.t]+'\uFE0E';s.style.color=COR[q.p];d.append(s)}
+d.onclick=()=>toca(i);T.append(d)}}
+function toca(i){if(!S||S.fim!=null||S.turn!=eu)return;
+if(sel!=null&&alvos.includes(i)){const de=sel;sel=null;faz({de,to:i,pro:$('pro').value});if(!host)desenha();return}
+if(S.b[i]?.p==eu){sel=i;alvos=legais(S,i).map(m=>m.to)}else sel=null;desenha()}
+const q=new URLSearchParams(location.search).get('sala');if(q)$('cod').value=q;
+</script></body></html>
